@@ -118,6 +118,13 @@ dip slightly under speech, final `loudnorm=I=-14:TP=-1.5`.
 - User asked: Earth beat = glowing point fixed on screen, Earth turns under it, trace drawn back to START, "250 KM" pops.
 - User likes: Lemon Milk font for all on-screen text (they supply it), 3D-quality animations.
 
+## Learned on Kinematics Ep 2 (`episodes/kinematics_ep02/README.md`)
+- Tamil transcription: keep chunks <= 12 s (token cap truncates longer ones).
+- Draw holograms in two layers around the RVM person: cards/panels *behind* (hands pass in front), lower thirds *in front*.
+- When a 3D panel opens beside the presenter, slide the presenter left (~420 px) instead of covering them.
+- Pause tightening splits ranges into many pieces: key overlays to clip time, never to piece index.
+- Lemon Milk lacks Δ and ✓: use `fx.text_mask` (triangle Δ) and `fx.tick`.
+
 ## Templates
 `templates/render_v3.py`, `score_v3.py`, `subs_v3.py`: the earlier vertical talking-head version (icons from
 @tabler/icons via npm rasterised with `scripts/raster_icons.js`, Tamil key-word pop-ups / subtitles with libass +

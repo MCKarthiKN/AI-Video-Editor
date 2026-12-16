@@ -1,0 +1,145 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lemon;src:url(fonts/LEMONMILK-Medium.otf)}
+@font-face{font-family:LemonL;src:url(fonts/LEMONMILK-Light.otf)}
+@font-face{font-family:LemonB;src:url(fonts/LEMONMILK-Bold.otf)}
+html,body{margin:0;background:#000;overflow:hidden}
+#ui{position:absolute;inset:0;pointer-events:none;font-family:Lemon,sans-serif;color:#bff4ff}
+.lab{position:absolute;white-space:nowrap;text-shadow:0 0 8px rgba(90,220,255,.9),0 0 26px rgba(60,180,255,.5);letter-spacing:.12em;transform:translate(-50%,-50%);text-align:center}
+.amb{color:#ffd39a;text-shadow:0 0 8px rgba(255,170,70,.9),0 0 26px rgba(255,140,40,.5)}
+.card{position:absolute;padding:16px 30px;border-radius:14px;background:rgba(4,14,28,.5);min-width:330px;
+  border:1.5px solid rgba(110,220,255,.75);box-shadow:0 0 18px rgba(80,200,255,.35),inset 0 0 22px rgba(80,200,255,.12)}
+.card.amb{border-color:rgba(255,190,110,.85);box-shadow:0 0 18px rgba(255,160,60,.35),inset 0 0 22px rgba(255,160,60,.12)}
+.small{font-family:LemonL,Lemon;font-size:21px;letter-spacing:.2em;opacity:.9}
+.big{font-family:LemonB,Lemon;font-size:58px;letter-spacing:.06em;margin-top:4px}
+.unit{font-size:30px;margin-left:10px}
+</style>
+<script type="importmap">{"imports":{"three":"/npm/node_modules/three/build/three.module.js","three/addons/":"/npm/node_modules/three/examples/jsm/"}}</script>
+</head><body><div id="ui"></div>
+<script type="module">
+// Cricket pitch: batter runs to the far crease and back (two runs). Distance 0->20->40 m, displacement 0->20->0 m.
+// query: t0 (run 1 starts), t1 (turn at far end), t2 (back home)
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {Line2} from 'three/addons/lines/Line2.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
+import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
+const Q=new URLSearchParams(location.search), W=+(Q.get('w')||1920), H=+(Q.get('h')||1080);
+const T0=+(Q.get('t0')||2), T1=+(Q.get('t1')||5.5), T2=+(Q.get('t2')||9);
+const LST=k=>(Q.get(k)||'').split(',').filter(x=>x).map(Number), PZ=LST('pz'), PD=LST('pd'), PF=LST('pf'), PS=LST('ps');
+const bump=(t,L)=>L.reduce((m,p)=>Math.max(m,Math.exp(-Math.pow((t-p-.15)/.28,2))),0);
+document.body.style.width=W+'px'; document.body.style.height=H+'px';
+const ui=document.getElementById('ui');
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.setSize(W,H); R.setPixelRatio(1);
+R.toneMapping=THREE.ACESFilmicToneMapping; document.body.prepend(R.domElement);
+const scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x000814,.010);
+const cam=new THREE.PerspectiveCamera(30,W/H,.1,600);
+const CY=new THREE.Color(.35,.85,1), AM=new THREE.Color(1,.62,.25), GR=new THREE.Color(.35,1,.6), WH=new THREE.Color(.85,.95,1);
+const add=(o,p=scene)=>(p.add(o),o);
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>cl((t-a)/(b-a)), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eout=x=>1-Math.pow(1-x,3);
+const mats=[];
+function holo(geo,col=CY,face=.05,edge=.9,parent=scene,thr=20){
+  const g=new THREE.Group();
+  const mf=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:face,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const me=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:edge,blending:THREE.AdditiveBlending});
+  g.add(new THREE.Mesh(geo,mf)); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,thr),me));
+  mats.push([mf,face],[me,edge]); parent.add(g); return g;}
+const lineMat=(c,o)=>{const m=new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending});mats.push([m,o]);return m;};
+// ground: outfield rings + grid
+{const g=new THREE.PolarGridHelper(70,24,14,128,0x0b3550,0x0b3550); g.material.transparent=true; g.material.opacity=.5; mats.push([g.material,.5]); scene.add(g);}
+for(const r of[30,68]){const pts=[];for(let i=0;i<=256;i++){const a=i/256*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*r*1.12,.01,Math.sin(a)*r));}
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lineMat(0x58d8ff,r>50?.8:.35)));}
+// pitch strip (x along the pitch, -10.06 .. +10.06)
+const HL=10.06;
+const strip=holo(new THREE.PlaneGeometry(2*HL+2.4,3.05).rotateX(-Math.PI/2),GR,.07,.9); strip.position.y=.02;
+for(const s of[-1,1]){
+  const pts=[];const xb=s*HL, xp=s*(HL-1.22);
+  pts.push(new THREE.Vector3(xb,.03,-1.32),new THREE.Vector3(xb,.03,1.32));           // bowling crease
+  pts.push(new THREE.Vector3(xp,.03,-1.8),new THREE.Vector3(xp,.03,1.8));             // popping crease
+  for(const z of[-1.32,1.32])pts.push(new THREE.Vector3(xb,.03,z),new THREE.Vector3(xb-s*2.44,.03,z)); // return creases
+  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),lineMat(0xe8fbff,.95)));
+  for(const z of[-.115,0,.115]){const st=holo(new THREE.CylinderGeometry(.022,.022,.71,8),WH,.1,.9); st.position.set(xb,.355,z);}
+  for(const z of[-.06,.06]){const b=holo(new THREE.CylinderGeometry(.014,.014,.11,6),WH,.1,.9); b.rotation.x=Math.PI/2; b.position.set(xb,.72,z);}
+}
+// batter: hologram runner with bat
+function limb(len,r,col,parent){const g=new THREE.Group();parent.add(g);const m=holo(new THREE.CapsuleGeometry(r,len,4,8),col,.05,.7,g);m.position.y=-len/2;return g;}
+const bat=new THREE.Group(); scene.add(bat); bat.scale.setScalar(1.45);
+const body=new THREE.Group(); bat.add(body);
+holo(new THREE.SphereGeometry(.13,14,10),WH,.15,.95,body).position.y=1.66;
+{const h=holo(new THREE.SphereGeometry(.15,14,8,0,Math.PI*2,0,Math.PI/2),CY,.1,.9,body); h.position.y=1.7;} // helmet
+holo(new THREE.CapsuleGeometry(.16,.5,4,10),WH,.05,.75,body).position.y=1.2;
+const hipL=limb(.38,.07,WH,body), hipR=limb(.38,.07,WH,body); hipL.position.set(0,.92,.1); hipR.position.set(0,.92,-.1);
+const knL=limb(.4,.06,WH,hipL), knR=limb(.4,.06,WH,hipR); knL.position.y=-.45; knR.position.y=-.45;
+const shL=limb(.28,.05,WH,body), shR=limb(.28,.05,WH,body); shL.position.set(0,1.45,.22); shR.position.set(0,1.45,-.22);
+const elL=limb(.26,.045,WH,shL), elR=limb(.26,.045,WH,shR); elL.position.y=-.33; elR.position.y=-.33;
+{const b=holo(new THREE.BoxGeometry(.1,.62,.04),AM,.35,1,elR); b.position.set(.03,-.55,0); const hd=holo(new THREE.CylinderGeometry(.02,.02,.22,6),AM,.4,1,elR); hd.position.set(.03,-.18,0);}
+// path trail + displacement arrow
+const TRY=.06, START=new THREE.Vector3(-(HL-1.22)-.3,TRY,.55), FAR=new THREE.Vector3(HL-1.22+.3,TRY,.55);
+const trailPts=[];
+const lg=new LineGeometry(); const NP=400;
+{const a=[];for(let i=0;i<=NP;i++){const u=i/NP; const p=u<.5?START.clone().lerp(FAR,u*2):FAR.clone().lerp(START,(u-.5)*2); p.z+=u<.5?0:-.35; p.z+=.35*Math.sin(Math.PI*cl((u-.47)/.06))*0; a.push(p.x,p.y,p.z);} lg.setPositions(a);}
+const lm=new LineMaterial({color:0x7fe9ff,linewidth:5,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}); lm.resolution.set(W,H);
+const trail=add(new Line2(lg,lm)); trail.computeLineDistances();
+const arrow=add(new THREE.Group());
+const shaft=add(new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,1,12),new THREE.MeshBasicMaterial({color:0xffb050})),arrow);
+const head=add(new THREE.Mesh(new THREE.ConeGeometry(.28,1.0,16),new THREE.MeshBasicMaterial({color:0xffc070})),arrow);
+const ring=add(new THREE.Mesh(new THREE.RingGeometry(.9,1.0,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffc070,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})));
+ring.position.copy(START).setY(.05);
+// labels
+const L=(h,cls)=>{const d=document.createElement('div');d.className=cls;d.innerHTML=h;ui.appendChild(d);return d;};
+const c1=L('<div class="small">DISTANCE</div><div class="big"><span>0</span><span class="unit">M</span></div>','card');
+const c2=L('<div class="small">DISPLACEMENT</div><div class="big"><span>0</span><span class="unit">M</span></div>','card amb');
+c1.style.cssText+='left:120px;top:110px'; c2.style.cssText+='left:120px;top:290px';
+const l20=L('<div class="small">20 M</div>','lab'), lS=L('<div class="small">START</div>','lab'), lF=L('<div class="small">FAR END</div>','lab');
+const lRun=L('<div class="small">RUN 1</div>','lab amb');
+const comp=new EffectComposer(R); comp.addPass(new RenderPass(scene,cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(W,H),.5,.45,.32)); comp.addPass(new OutputPass());
+const v3=new THREE.Vector3();
+function place(el,p,dy=0,op=1){v3.copy(p).project(cam);el.style.left=((v3.x*.5+.5)*W)+'px';el.style.top=((-v3.y*.5+.5)*H+dy)+'px';el.style.opacity=v3.z<1?op:0;}
+window.render=t=>{
+  const build=eout(seg(t,0,1.2));
+  for(const[m,o] of mats)m.opacity=o*build;
+  // run progress u: 0..0.5 run 1, 0.5..1 run 2 (ease at the turn)
+  let u; if(t<T1)u=.5*eio(seg(t,T0,T1)); else u=.5+.5*eio(seg(t,T1,T2));
+  const p=u<.5?START.clone().lerp(FAR,u*2):FAR.clone().lerp(START,(u-.5)*2); if(u>=.5)p.z-=.35;
+  bat.position.set(p.x,0,p.z);
+  const going=u<.5;
+  const v=(t>T0&&t<T2&&Math.abs(t-T1)>.15)?1:0;
+  // the runner faces +x on run 1 and -x on run 2: body local forward = +x
+  bat.rotation.y=going?0:Math.PI; if(Math.abs(t-T1)<.2)bat.rotation.y=Math.PI*eio(cl((t-T1+.2)/.4));
+  const ph=t*9.5, a=v*.75;
+  hipL.rotation.z=a*Math.sin(ph); hipR.rotation.z=-a*Math.sin(ph);
+  knL.rotation.z=-v*(.9*Math.max(0,Math.sin(ph+1.3))); knR.rotation.z=-v*(.9*Math.max(0,Math.sin(ph+1.3+Math.PI)));
+  shL.rotation.z=-a*.9*Math.sin(ph); shR.rotation.z=a*.6*Math.sin(ph)+.5*v; elL.rotation.z=.9*v; elR.rotation.z=.4*v;
+  body.position.y=v*.05*Math.abs(Math.sin(ph)); body.rotation.z=-.18*v;
+  // trail
+  lg.instanceCount=Math.max(1,Math.floor(u*NP)); lm.opacity=u>0?.95:0;
+  // displacement arrow (start -> batter)
+  const d=new THREE.Vector3(p.x-START.x,0,0), len=Math.abs(d.x);
+  arrow.visible=len>.4;
+  if(arrow.visible){const dir=new THREE.Vector3(Math.sign(d.x),0,0), hl=Math.min(.9,len*.4), sl=len-hl;
+    shaft.scale.set(1,sl,1); shaft.position.copy(dir).multiplyScalar(sl/2); shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    head.scale.set(hl,hl,hl); head.position.copy(dir).multiplyScalar(sl+hl/2); head.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+    arrow.position.set(START.x,.12,-1.0);}
+  const fin=seg(t,T2,T2+.8); ring.material.opacity=(1-fin)*fin*3; ring.scale.setScalar(1+2.5*fin);
+  // counters
+  const dist=40*u, disp=20*(u<.5?u*2:2-u*2);
+  c1.querySelector('span').textContent=dist.toFixed(0); c2.querySelector('span').textContent=disp.toFixed(0);
+  c1.style.opacity=c2.style.opacity=eout(seg(t,.6,1.6));
+  const bz=bump(t,PZ), bd=bump(t,PD);
+  c2.style.transform=`scale(${1+.14*bz})`; c2.style.transformOrigin='left center'; c2.style.boxShadow=`0 0 ${18+40*bz}px rgba(255,160,60,${.35+.5*bz})`;
+  c1.style.transform=`scale(${1+.14*bd})`; c1.style.transformOrigin='left center'; c1.style.boxShadow=`0 0 ${18+40*bd}px rgba(80,200,255,${.35+.5*bd})`;
+  // camera: low three-quarter view along the pitch with a slow dolly
+  const k=seg(t,0,T2+2), ca=.13-.12*k, cr=27.5-2*k;
+  cam.position.set(cr*Math.sin(ca),11.5-.8*k,cr*Math.cos(ca)); cam.lookAt(.4,0,-2.2); cam.updateMatrixWorld();
+  place(l20,new THREE.Vector3(0,.05,-2.6),0,build); place(lS,START.clone().setZ(2.4),0,build); place(lF,FAR.clone().setZ(2.4),0,build);
+  lS.style.transform=`translate(-50%,-50%) scale(${1+.6*bump(t,PS)})`; lF.style.transform=`translate(-50%,-50%) scale(${1+.6*bump(t,PF)})`;
+  lRun.firstChild.textContent=u<.5?'RUN 1':'RUN 2'; place(lRun,new THREE.Vector3(p.x,3.3,p.z),0,(t>T0+.2&&t<T2)?1:0);
+  comp.render();
+};
+window.ready=false;
+Promise.all([document.fonts.load('40px Lemon'),document.fonts.load('40px LemonL'),document.fonts.load('40px LemonB')]).then(()=>{window.ready=true;});
+</script></body></html>
