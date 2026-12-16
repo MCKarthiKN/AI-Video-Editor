@@ -1,4 +1,4 @@
-"""Transcribe speech in silence-bounded chunks (<= 24 s) so no words are lost at 30 s window edges.
+"""Transcribe speech in silence-bounded chunks (<= CHUNK_MAX s, default 12) so no words are lost at window edges or to the token cap.
 usage: python3 transcribe_chunks.py <wav16k> <silences.txt> <clipname> <out.json>"""
 import sys, os, json, subprocess
 import numpy as np
@@ -17,10 +17,22 @@ for a, b in gaps:
     if a - t > 0.25: isl.append([t, a])
     t = b
 if dur - t > 0.25: isl.append([t, dur])
-# merge islands into chunks <= 24 s
+# Tamil script costs many tokens per second: Whisper's ~224-token output cap truncates long chunks
+# (the end of a 20 s chunk silently disappears). Keep chunks <= CHUNK_MAX s (default 12) and split long
+# speech islands at the quietest 20 ms point in the last 4 s of each window.
+CMAX = float(os.environ.get('CHUNK_MAX', '12'))
+hop = 320; env = np.sqrt(np.convolve(audio[:len(audio) // hop * hop].reshape(-1, hop).astype(np.float64).__pow__(2).mean(1), np.ones(3) / 3, 'same'))
+def split(a, b):
+    out = []
+    while b - a > CMAX:
+        i0, i1 = int((a + CMAX - 4) * 50), int((a + CMAX) * 50)
+        c = (i0 + int(np.argmin(env[i0:i1]))) / 50.0
+        out.append([a, c]); a = c
+    out.append([a, b]); return out
+isl = [p for a, b in isl for p in split(a, b)]
 chunks = []
 for a, b in isl:
-    if chunks and b - chunks[-1][0] <= 24: chunks[-1][1] = b
+    if chunks and b - chunks[-1][0] <= CMAX: chunks[-1][1] = b
     else: chunks.append([a, b])
 m = WhisperModel(os.environ['WHISPER_MODEL'], device='cpu', compute_type='int8', cpu_threads=4)
 res = []
