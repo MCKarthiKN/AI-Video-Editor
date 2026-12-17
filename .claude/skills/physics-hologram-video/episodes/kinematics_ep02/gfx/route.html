@@ -27,7 +27,7 @@ import {Line2} from 'three/addons/lines/Line2.js';
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
 const Q=new URLSearchParams(location.search), MODE=Q.get('mode')||'walk', W=+(Q.get('w')||1920), H=+(Q.get('h')||1080);
-const T0=+(Q.get('t0')||1.6), T1=+(Q.get('t1')||10), PHONE=(Q.get('phone')||'1')==='1';
+const T0=+(Q.get('t0')||1.6), T1=+(Q.get('t1')||10), PHONE=(Q.get('phone')||'1')==='1', VERT=Q.get('vert')==='1';
 document.body.style.width=W+'px'; document.body.style.height=H+'px';
 const ui=document.getElementById('ui');
 const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.setSize(W,H); R.setPixelRatio(1);
@@ -151,8 +151,8 @@ window.render=t=>{
   world.scale.setScalar(.92+.08*build);
   const prog=progAt(t); let maxP=prog; for(let s=0;s<t;s+=.04)maxP=Math.max(maxP,progAt(s));
   // camera: slow orbit, tilted map; map sits right of centre when the phone is shown
-  const a=-.42+.10*Math.sin(t*.12)+.006*t, rr=66, el=.98;
-  const look=new THREE.Vector3(PHONE?-9.5:0,0,6.5);
+  const a=-.42+.10*Math.sin(t*.12)+.006*t, rr=VERT?+(Q.get('rr')||74):66, el=.98;
+  const look=new THREE.Vector3(VERT?(PHONE?+(Q.get('lx')||-5):0):(PHONE?-9.5:0),0,6.5);
   cam.position.set(look.x+rr*Math.sin(a)*Math.cos(el),rr*Math.sin(el),look.z+rr*Math.cos(a)*Math.cos(el)); cam.lookAt(look); cam.updateMatrixWorld();
   const aOn=t>=ARROW_ON;
   // trail (distance walked so far; stays lit on a replay)
@@ -160,8 +160,8 @@ window.render=t=>{
   const pos=curve.getPointAt(cl(prog,0,1)); runner.position.copy(pos); runner.visible=build>.5&&(prog>0||aOn)&&!(prog>=1&&t>ZERO_AT+.6);
   runner.scale.setScalar(1+.08*Math.sin(t*9));
   // phone
-  phone.position.set(-3.55,.05*Math.sin(t*1.1),0); phone.rotation.set(-.04,.32+.04*Math.sin(t*.7),.02);
-  phone.scale.setScalar(.72*(.85+.15*build));
+  if(VERT){phone.position.set(+(Q.get('px')||-1.95),.05*Math.sin(t*1.1)+ +(Q.get('py')||0),0); phone.rotation.set(-.04,.30+.04*Math.sin(t*.7),.02); phone.scale.setScalar(+(Q.get('ps')||.6)*(.85+.15*build));}
+  else{phone.position.set(-3.55,.05*Math.sin(t*1.1),0); phone.rotation.set(-.04,.32+.04*Math.sin(t*.7),.02); phone.scale.setScalar(.72*(.85+.15*build));}
   drawPhone(TOTAL*maxP,maxP,build);
   // displacement arrow HOME -> runner
   const d=new THREE.Vector3().subVectors(pos,HOME).setY(0), len=d.length();

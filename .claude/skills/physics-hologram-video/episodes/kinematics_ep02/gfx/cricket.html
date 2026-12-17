@@ -28,6 +28,7 @@ import {Line2} from 'three/addons/lines/Line2.js';
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
 const Q=new URLSearchParams(location.search), W=+(Q.get('w')||1920), H=+(Q.get('h')||1080);
+const VERT=Q.get('vert')==='1', CA0=+(Q.get('ca')||.62), CR0=+(Q.get('cr')||31), CH0=+(Q.get('ch')||13);
 const T0=+(Q.get('t0')||2), T1=+(Q.get('t1')||5.5), T2=+(Q.get('t2')||9);
 const LST=k=>(Q.get(k)||'').split(',').filter(x=>x).map(Number), PZ=LST('pz'), PD=LST('pd'), PF=LST('pf'), PS=LST('ps');
 const bump=(t,L)=>L.reduce((m,p)=>Math.max(m,Math.exp(-Math.pow((t-p-.15)/.28,2))),0);
@@ -92,7 +93,7 @@ ring.position.copy(START).setY(.05);
 const L=(h,cls)=>{const d=document.createElement('div');d.className=cls;d.innerHTML=h;ui.appendChild(d);return d;};
 const c1=L('<div class="small">DISTANCE</div><div class="big"><span>0</span><span class="unit">M</span></div>','card');
 const c2=L('<div class="small">DISPLACEMENT</div><div class="big"><span>0</span><span class="unit">M</span></div>','card amb');
-c1.style.cssText+='left:120px;top:110px'; c2.style.cssText+='left:120px;top:290px';
+if(VERT){c1.style.cssText+='left:70px;top:46px'; c2.style.cssText+=`left:${W/2+20}px;top:46px`;} else {c1.style.cssText+='left:120px;top:110px'; c2.style.cssText+='left:120px;top:290px';}
 const l20=L('<div class="small">20 M</div>','lab'), lS=L('<div class="small">START</div>','lab'), lF=L('<div class="small">FAR END</div>','lab');
 const lRun=L('<div class="small">RUN 1</div>','lab amb');
 const comp=new EffectComposer(R); comp.addPass(new RenderPass(scene,cam));
@@ -133,8 +134,10 @@ window.render=t=>{
   c2.style.transform=`scale(${1+.14*bz})`; c2.style.transformOrigin='left center'; c2.style.boxShadow=`0 0 ${18+40*bz}px rgba(255,160,60,${.35+.5*bz})`;
   c1.style.transform=`scale(${1+.14*bd})`; c1.style.transformOrigin='left center'; c1.style.boxShadow=`0 0 ${18+40*bd}px rgba(80,200,255,${.35+.5*bd})`;
   // camera: low three-quarter view along the pitch with a slow dolly
-  const k=seg(t,0,T2+2), ca=.13-.12*k, cr=27.5-2*k;
-  cam.position.set(cr*Math.sin(ca),11.5-.8*k,cr*Math.cos(ca)); cam.lookAt(.4,0,-2.2); cam.updateMatrixWorld();
+  const k=seg(t,0,T2+2);
+  if(VERT){const ca=CA0-.10*k+.004*t, cr=CR0-2*k; cam.position.set(cr*Math.sin(ca),CH0-.8*k,cr*Math.cos(ca)); cam.lookAt(0,+(Q.get('ly')||0),-.6);}
+  else{const ca=.13-.12*k, cr=27.5-2*k; cam.position.set(cr*Math.sin(ca),11.5-.8*k,cr*Math.cos(ca)); cam.lookAt(.4,0,-2.2);}
+  cam.updateMatrixWorld();
   place(l20,new THREE.Vector3(0,.05,-2.6),0,build); place(lS,START.clone().setZ(2.4),0,build); place(lF,FAR.clone().setZ(2.4),0,build);
   lS.style.transform=`translate(-50%,-50%) scale(${1+.6*bump(t,PS)})`; lF.style.transform=`translate(-50%,-50%) scale(${1+.6*bump(t,PF)})`;
   lRun.firstChild.textContent=u<.5?'RUN 1':'RUN 2'; place(lRun,new THREE.Vector3(p.x,3.3,p.z),0,(t>T0+.2&&t<T2)?1:0);

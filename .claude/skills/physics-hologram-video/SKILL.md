@@ -125,6 +125,11 @@ dip slightly under speech, final `loudnorm=I=-14:TP=-1.5`.
 - Pause tightening splits ranges into many pieces: key overlays to clip time, never to piece index.
 - Lemon Milk lacks Δ and ✓: use `fx.text_mask` (triangle Δ) and `fx.tick`.
 
+## Learned on the launch promo (`episodes/kinematics_promo/README.md`)
+- Countdown teasers: 3D chrome opening (`templates/three/promo.html`) -> episode hooks with the original voice -> end card.
+- Vertical posts: keep text out of the bottom ~340 px and the right button rail; re-render wide 3D scenes in portrait (`vert=1`).
+- Cut hooks at audio gaps found by an RMS scan near sentence ends, not at word-timing guesses.
+
 ## Templates
 `templates/render_v3.py`, `score_v3.py`, `subs_v3.py`: the earlier vertical talking-head version (icons from
 @tabler/icons via npm rasterised with `scripts/raster_icons.js`, Tamil key-word pop-ups / subtitles with libass +
