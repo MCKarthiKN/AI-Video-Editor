@@ -11,6 +11,8 @@ SOURCE.txt: one record per card, separated by a line with only ===
   * NN must run 01, 02, ... in card order (it matches sans-card-NN).
   * CHAPTER_KEY is a key from CONFIG "chapters", or "-" for none.
   * PAGES is free text, e.g. "41" or "86–87" or "92; Ch. 9, p. 203".
+    Use "-" when the book has no page numbers (epub without page anchors):
+    the caption then cites the chapter only.
   * Add |H for heavy topics: a "talk to a trusted adult or counsellor" line is added.
 
 CONFIG.json example:
@@ -59,7 +61,10 @@ for i, r in enumerate(recs, 1):
         print("record %s has banned words: %s" % (n, BANNED.findall(body + " " + q))); problems += 1
     src_line = "📖 %s, %s" % (cfg["title"], cfg["author"])
     where = chapters.get(ch, "") if ch != "-" else ""
-    loc = "%s (%s %s)" % (where, cfg.get("page_label", "p."), pg) if where else "(%s %s)" % (cfg.get("page_label", "p."), pg)
+    if pg.strip() in ("", "-"):  # no page info (epub without page anchors): chapter only
+        loc = where
+    else:
+        loc = "%s (%s %s)" % (where, cfg.get("page_label", "p."), pg) if where else "(%s %s)" % (cfg.get("page_label", "p."), pg)
     o += ["---", "", "## %s · %s" % (n, title), "```", body, ""]
     if heavy:
         o += [CARE, ""]

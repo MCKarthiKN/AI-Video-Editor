@@ -39,7 +39,8 @@ run make_captions.py once at the end.
   `source_note`. If the printed number differs by a fixed offset, say that too
   (e.g. "add 9 to find the PDF page").
 - Epub with page anchors: print page numbers ("p." label).
-- No page info: chapter only.
+- No page info: chapter only. Put "-" in the pages field and leave
+  `page_label` out of the config.
 
 ## Care
 Use `H` on captions about childhood harm, depression, suicide-adjacent
