@@ -96,8 +96,9 @@ exact stories, names and numbers with
 - Follow the book's order, one idea per card, in his voice
   (`references/voice.md`). Rework ideas with everyday Tamil examples and
   electronics metaphors; never copy the book's sentences.
-- Leave out graphic or harmful details, slurs and party politics; his students
-  follow the page (see lessons.md, "Sensitive books").
+- Leave out graphic or harmful details, slurs and party politics (see
+  lessons.md, "Sensitive books"). His students no longer see the page, so
+  dating, romance and relationship books are fine in full; keep sex non-graphic.
 - Write to `QUOTE CARDS/cards/<book-slug>.txt` with a heredoc, then run
   `python3 -I $SK/scripts/validate_cards.py "<path>"` and fix every flagged card.
 

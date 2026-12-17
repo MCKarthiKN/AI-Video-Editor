@@ -55,8 +55,8 @@ Kovam-a? Varutham-a? Bayam-a? Peru sollunga.
 ## First-person lines
 Only use facts that are true: electronics teacher, moved Chennai → Madurai,
 reads these books. Opinions in his voice ("Oru teacher-a idhu enakku…") are
-fine. **Never invent classroom incidents or personal stories**: his students
-follow the page and will know.
+fine. **Never invent classroom incidents or personal stories**: they are not
+true, and people who know him would notice.
 
 ## Copyright
 Paraphrase. Never copy book paragraphs onto cards. At most a very short quoted

@@ -34,9 +34,12 @@
   child abuse, graphic violence, slurs, party politics and communal framing.
   Present "divide and rule" as a pattern, not aimed at a community.
 - Note when a book is dated (e.g. laws that changed after publication).
-- The user's **students follow the page**. Keep cards and captions safe for
-  them; avoid romance-heavy cards in the main plan; never invent classroom
-  stories; heavy cards get the counsellor line.
+- The user **blocked his students from the page**, so do not filter books for a
+  student audience: dating, romance and sex chapters get cards like any other
+  chapter (non-graphic wording). Tactics that pressure people or ignore their
+  boundaries get the book's own caveats or the reader's honest view, never a
+  how-to. Still never invent classroom stories; heavy cards get the counsellor
+  line.
 
 ## The user's audience goals (Instagram)
 - Goal is a real, engaged audience, not follower count.
