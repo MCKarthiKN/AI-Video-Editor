@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lemon;src:url(fonts/LEMONMILK-Medium.otf)}
+@font-face{font-family:LemonL;src:url(fonts/LEMONMILK-Light.otf)}
+@font-face{font-family:LemonB;src:url(fonts/LEMONMILK-Bold.otf)}
+html,body{margin:0;background:#000;overflow:hidden}
+#ui{position:absolute;inset:0;pointer-events:none;font-family:Lemon,sans-serif;color:#bff4ff}
+.lab{position:absolute;white-space:nowrap;text-shadow:0 0 8px rgba(90,220,255,.9),0 0 26px rgba(60,180,255,.5);letter-spacing:.12em;transform:translate(-50%,-50%);text-align:center}
+.gold{color:#ffe0a8;text-shadow:0 0 8px rgba(255,180,60,.95),0 0 30px rgba(255,150,40,.55)}
+.red{color:#ffb0a0;text-shadow:0 0 8px rgba(255,90,60,.9),0 0 26px rgba(255,60,40,.5)}
+.small{font-family:LemonL,Lemon;font-size:20px;letter-spacing:.24em;opacity:.9}
+.mid{font-family:Lemon;font-size:32px;letter-spacing:.1em}
+.big{font-family:LemonB,Lemon;font-size:54px;letter-spacing:.05em}
+.bar{position:absolute;height:34px;border-radius:4px;transform:translate(0,-50%)}
+.row{display:flex;gap:18px;align-items:baseline;justify-content:center}
+</style>
+<script type="importmap">{"imports":{"three":"/npm/node_modules/three/build/three.module.js","three/addons/":"/npm/node_modules/three/examples/jsm/"}}</script>
+</head><body><div id="ui"></div>
+<script type="module">
+// Ep3 test: 120 km to a town at 60 km/h, back at 40 km/h. Time bars 2 H + 3 H; "50?" crossed; 240 / 5 = 48.
+// query: w,h | g0,g1 drive there | b0,b1 drive back | w50 wrong answer | x50 cross | d240 total distance | t5 total time | ans answer
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+const Q=new URLSearchParams(location.search), W=+(Q.get('w')||900), H=+(Q.get('h')||1000);
+const num=(k,d)=>Q.has(k)?+Q.get(k):d;
+const G0=num('g0',1.5),G1=num('g1',4),B0=num('b0',5),B1=num('b1',8.75),W50=num('w50',9.5),X50=num('x50',10.5),D240=num('d240',11.5),T5=num('t5',12.5),ANS=num('ans',13.5),BG=num('bg',G0),BB=num('bb',B0),TT=num('tt',1e9);
+document.body.style.width=W+'px'; document.body.style.height=H+'px';
+const ui=document.getElementById('ui');
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.setSize(W,H); R.setPixelRatio(1);
+R.toneMapping=THREE.ACESFilmicToneMapping; document.body.prepend(R.domElement);
+const scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x000814,.02);
+const cam=new THREE.PerspectiveCamera(34,W/H,.1,300);
+const CY=new THREE.Color(.35,.85,1), GD=new THREE.Color(1,.72,.28), WH=new THREE.Color(.85,.95,1);
+const add=(o,p=scene)=>(p.add(o),o);
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>cl((t-a)/(b-a)), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eout=x=>1-Math.pow(1-x,3);
+const mats=[];
+function holo(geo,col,face,edge,parent=scene){const g=new THREE.Group();
+  const mf=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:face,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const me=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:edge,blending:THREE.AdditiveBlending});
+  g.add(new THREE.Mesh(geo,mf)); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,20),me)); mats.push([mf,face],[me,edge]); parent.add(g); return g;}
+// road: gentle S-curve from HOME (left) to TOWN (right)
+const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-2.5,0,.5),new THREE.Vector3(-1.3,0,-.35),new THREE.Vector3(0,0,.3),new THREE.Vector3(1.3,0,-.4),new THREE.Vector3(2.5,0,.3)]);
+const RP=curve.getSpacedPoints(300);
+const roadM=new THREE.LineBasicMaterial({color:0x58d8ff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending}); mats.push([roadM,.5]);
+for(const off of[-.16,.16]){const p=RP.map((q,i)=>{const tg=curve.getTangentAt(i/300);return new THREE.Vector3(q.x-tg.z*off,0,q.z+tg.x*off);});add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),roadM));}
+{const p=[];for(let i=0;i<300;i+=6)p.push(RP[i],RP[i+3]);const m=new THREE.LineBasicMaterial({color:0x9fe6ff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending});mats.push([m,.35]);add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(p),m));}
+// grid floor
+{const p=[];for(let x=-6;x<=6;x+=.5)p.push(new THREE.Vector3(x,-.02,-3),new THREE.Vector3(x,-.02,3));for(let z=-3;z<=3;z+=.5)p.push(new THREE.Vector3(-6,-.02,z),new THREE.Vector3(6,-.02,z));
+ const m=new THREE.LineBasicMaterial({color:0x1d5d80,transparent:true,opacity:.22,blending:THREE.AdditiveBlending});mats.push([m,.22]);add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(p),m));}
+// places: home (small house) and town (cluster of towers)
+const home=add(new THREE.Group()); home.position.copy(RP[0]).add(new THREE.Vector3(-.35,0,-.1));
+holo(new THREE.BoxGeometry(.38,.3,.34),WH,.06,.8,home).position.y=.15; {const r=holo(new THREE.ConeGeometry(.3,.22,4),WH,.06,.8,home);r.position.y=.41;r.rotation.y=Math.PI/4;}
+const town=add(new THREE.Group()); town.position.copy(RP[300]).add(new THREE.Vector3(.45,0,-.15));
+[[0,0,.55],[.3,.15,.8],[-.25,.25,.4],[.1,-.3,.35],[.38,-.22,.5]].forEach(([x,z,h])=>{holo(new THREE.BoxGeometry(.2,h,.2),WH,.05,.75,town).position.set(x,h/2,z);});
+// car
+const car=add(new THREE.Group());
+holo(new THREE.BoxGeometry(.42,.12,.22),GD,.15,1,car).position.y=.1; holo(new THREE.BoxGeometry(.22,.1,.2),GD,.12,1,car).position.set(-.03,.21,0);
+const glow=add(new THREE.Mesh(new THREE.RingGeometry(.25,.3,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffc870,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false})),car);
+// trail
+const tN=300, tP=new Float32Array(tN*3*2), tG=new THREE.BufferGeometry(); tG.setAttribute('position',new THREE.BufferAttribute(tP,3));
+const trGo=new THREE.LineBasicMaterial({color:0x8fe8ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending}), trBk=new THREE.LineBasicMaterial({color:0xffc870,transparent:true,opacity:0,blending:THREE.AdditiveBlending});
+const lnGo=add(new THREE.Line(new THREE.BufferGeometry(),trGo)), lnBk=add(new THREE.Line(new THREE.BufferGeometry(),trBk));
+// labels
+const L=(h,cls)=>{const d=document.createElement('div');d.className='lab '+(cls||'');d.innerHTML=h;ui.appendChild(d);return d;};
+const lHome=L('<div class="small">HOME</div>'), lTown=L('<div class="small">TOWN</div>'), l120=L('<div class="mid">120 KM</div>');
+const lSp=L('<div class="mid">60 KM/H</div>');
+const bar=(col)=>{const d=document.createElement('div');d.className='bar';d.style.background=col;d.style.boxShadow=`0 0 18px ${col}`;ui.appendChild(d);return d;};
+const bGo=bar('rgba(110,220,255,.55)'), bBk=bar('rgba(255,190,100,.55)');
+const lB1=L('<div class="mid">2 H</div>'), lB2=L('<div class="mid">3 H</div>','gold'), lBt=L('<div class="small">TIME</div>');
+const lTot=L('<div class="mid">TOTAL · 5 H</div>'), l240=L('<div class="mid">120 + 120 = 240 KM</div>','gold');
+const l50=L('<div class="big">50 KM/H ?</div>','red'), lAns=L('<div class="small">AVERAGE SPEED</div><div class="row"><span class="mid">240 KM ÷ 5 H =</span><span class="big">48 KM/H</span></div>','gold');
+const cross=document.createElement('div'); cross.style.cssText='position:absolute;height:5px;background:#ff7a5a;box-shadow:0 0 14px #ff5a3a;transform-origin:0 50%'; ui.appendChild(cross);
+const comp=new EffectComposer(R); comp.addPass(new RenderPass(scene,cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(W,H),.55,.45,.3)); comp.addPass(new OutputPass());
+const v3=new THREE.Vector3();
+function place(el,p,op=1){v3.copy(p).project(cam);el.style.left=((v3.x*.5+.5)*W)+'px';el.style.top=((-v3.y*.5+.5)*H)+'px';el.style.opacity=op;}
+function fixed(el,x,y,op=1,sc=1){el.style.left=x*W+'px';el.style.top=y*H+'px';el.style.opacity=op;el.style.transform=`translate(-50%,-50%) scale(${sc})`;}
+const smooth=u=>u*u*(3-2*u);
+window.render=t=>{
+  const a=eout(seg(t,0,1)); for(const[m,o] of mats)m.opacity=o*a;
+  cam.position.set(0,10.4-1.5*(1-a),10.6+3*(1-a)); cam.lookAt(0,-.9,-.2); cam.updateMatrixWorld();
+  const ug=seg(t,G0,G1), ub=seg(t,B0,B1), back=t>=B0, u=back?1-ub:ug;
+  const k=Math.round(u*300), p=RP[k], tg=curve.getTangentAt(Math.min(.999,u));
+  car.position.copy(p); car.rotation.y=-Math.atan2(tg.z,tg.x)+(back?Math.PI:0);
+  glow.material.opacity=a*.6*((ug>0&&ug<1)||(ub>0&&ub<1)?1:.4); glow.scale.setScalar(1+.2*Math.sin(t*8));
+  lnGo.geometry.dispose(); lnGo.geometry=new THREE.BufferGeometry().setFromPoints(RP.slice(0,Math.max(2,Math.round(ug*300)+1)).map(q=>new THREE.Vector3(q.x,.03,q.z-.05))); trGo.opacity=ug>0?a*.9:0;
+  lnBk.geometry.dispose(); lnBk.geometry=new THREE.BufferGeometry().setFromPoints(RP.slice(Math.round((1-ub)*300),301).map(q=>new THREE.Vector3(q.x,.03,q.z+.05))); trBk.opacity=ub>0?a*.9:0;
+  place(lHome,v3.set(0,0,0).copy(home.position).add(new THREE.Vector3(0,.8,0)),a); place(lTown,new THREE.Vector3().copy(town.position).add(new THREE.Vector3(0,1.15,0)),a);
+  const d2=eout(seg(t,D240,D240+.5)); place(l120,new THREE.Vector3(0,.15,1.0),a*eout(seg(t,.6,1.3))*(1-d2)); place(l240,new THREE.Vector3(0,.15,1.0),a*d2*(1-seg(t,ANS-.4,ANS)));
+  lSp.className='lab '+(back?'gold':''); lSp.firstChild.textContent=back?'40 KM/H':'60 KM/H';
+  place(lSp,new THREE.Vector3(p.x,.75,p.z),a*eout(seg(t,G0-.3,G0+.2))*(1-seg(t,B1+.2,B1+.6)));
+  // time bars (2 h : 3 h), x from .12 to .88 of the width = 5 h
+  const X0=.12*W, PX=(.76*W)/5, by=.73*H;
+  bGo.style.left=X0+'px'; bGo.style.top=by+'px'; const fg=eio(seg(t,BG,BG+.8)), fb=eio(seg(t,BB,BB+1.0)); bGo.style.width=(2*PX*fg)+'px'; bGo.style.opacity=fg>0?1:0;
+  bBk.style.left=(X0+2*PX+4)+'px'; bBk.style.top=by+'px'; bBk.style.width=(3*PX*fb)+'px'; bBk.style.opacity=fb>0?1:0;
+  fixed(lB1,(X0+PX)/W,by/H,eout(seg(t,BG+.5,BG+.9))); fixed(lB2,(X0+2*PX+1.5*PX)/W,by/H,eout(seg(t,BB+.7,BB+1.1))); fixed(lTot,.5,(by+62)/H,eout(seg(t,TT,TT+.5))*(1-seg(t,ANS-.4,ANS)));
+  lB1.style.color='#04131c'; lB1.style.textShadow='none'; lB2.style.color='#231200'; lB2.style.textShadow='none';
+  fixed(lBt,.12,(by-38)/H,fg>0?a:0); lBt.style.transform='translate(0,-50%)';
+  // wrong answer + cross, then the real answer
+  const w=eout(seg(t,W50,W50+.5)), xs=seg(t,X50,X50+.35), gone=seg(t,ANS-.5,ANS);
+  fixed(l50,.5,.12,w*(1-gone)*(1-.45*xs),.9+.1*w);
+  const r=l50.getBoundingClientRect(); cross.style.left=(r.left-10)+'px'; cross.style.top=(r.top+r.height/2)+'px'; cross.style.width=((r.width+20)*xs)+'px'; cross.style.opacity=(1-gone)*(xs>0?1:0);
+  const e=eout(seg(t,ANS,ANS+.6)); fixed(lAns,.5,.88,e,.9+.1*e);
+  comp.render();
+};
+window.ready=false;
+Promise.all([document.fonts.load('40px Lemon'),document.fonts.load('40px LemonL'),document.fonts.load('40px LemonB')]).then(()=>{window.ready=true;});
+</script></body></html>

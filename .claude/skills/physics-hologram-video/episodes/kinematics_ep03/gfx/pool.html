@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lemon;src:url(fonts/LEMONMILK-Medium.otf)}
+@font-face{font-family:LemonL;src:url(fonts/LEMONMILK-Light.otf)}
+@font-face{font-family:LemonB;src:url(fonts/LEMONMILK-Bold.otf)}
+html,body{margin:0;background:#000;overflow:hidden}
+#ui{position:absolute;inset:0;pointer-events:none;font-family:Lemon,sans-serif;color:#bff4ff}
+.lab{position:absolute;white-space:nowrap;text-shadow:0 0 8px rgba(90,220,255,.9),0 0 26px rgba(60,180,255,.5);letter-spacing:.12em;transform:translate(-50%,-50%);text-align:center}
+.gold{color:#ffe0a8;text-shadow:0 0 8px rgba(255,180,60,.95),0 0 30px rgba(255,150,40,.55)}
+.small{font-family:LemonL,Lemon;font-size:20px;letter-spacing:.24em;opacity:.9}
+.mid{font-family:Lemon;font-size:30px;letter-spacing:.1em}
+.big{font-family:LemonB,Lemon;font-size:50px;letter-spacing:.05em}
+.row{display:flex;gap:18px;align-items:baseline;justify-content:center}
+</style>
+<script type="importmap">{"imports":{"three":"/npm/node_modules/three/build/three.module.js","three/addons/":"/npm/node_modules/three/examples/jsm/"}}</script>
+</head><body><div id="ui"></div>
+<script type="module">
+// Ep3 swimmer: 50 m pool, there and back in 25 s. Live DISTANCE / DISPLACEMENT / TIME, then the two averages.
+// query: w,h | ts swim start | te swim end (scene s; the clock still reads 0 -> 25 s) | t50 '50 M' tag | tsp speed result | tv velocity result | tz displacement-zero flash
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+const Q=new URLSearchParams(location.search), W=+(Q.get('w')||900), H=+(Q.get('h')||1000);
+const num=(k,d)=>Q.has(k)?+Q.get(k):d;
+const TT=num('tt',0), TS=num('ts',1.5), TE=num('te',9), T50=num('t50',1), TSP=num('tsp',11), TV=num('tv',14), TZ=num('tz',13);
+document.body.style.width=W+'px'; document.body.style.height=H+'px';
+const ui=document.getElementById('ui');
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.setSize(W,H); R.setPixelRatio(1);
+R.toneMapping=THREE.ACESFilmicToneMapping; document.body.prepend(R.domElement);
+const scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x000814,.02);
+const cam=new THREE.PerspectiveCamera(34,W/H,.1,300);
+const CY=new THREE.Color(.35,.85,1), GD=new THREE.Color(1,.72,.28), WH=new THREE.Color(.85,.95,1);
+const add=(o,p=scene)=>(p.add(o),o);
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>cl((t-a)/(b-a)), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eout=x=>1-Math.pow(1-x,3);
+const mats=[];
+function holo(geo,col,face,edge,parent=scene){const g=new THREE.Group();
+  const mf=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:face,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const me=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:edge,blending:THREE.AdditiveBlending});
+  g.add(new THREE.Mesh(geo,mf)); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,20),me)); mats.push([mf,face],[me,edge]); parent.add(g); return g;}
+function lines(pts,col,op,parent=scene){const m=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending});mats.push([m,op]);
+  return add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),m),parent);}
+// pool: 50 m along x (1 m = .2 u -> 10 u), 6 lanes across z
+const U=.145, PL=50*U, PW=3.4;
+const pool=add(new THREE.Group()); pool.rotation.y=-.1; pool.position.set(-PL/2,0,0);
+holo(new THREE.BoxGeometry(PL,.5,PW),CY,.025,.75,pool).position.set(PL/2,-.25,0);
+{const p=[];for(let i=1;i<6;i++){const z=-PW/2+i*PW/6;for(let x=0;x<PL;x+=.25)p.push(new THREE.Vector3(x,0,z),new THREE.Vector3(x+.12,0,z));} lines(p,0x9fe6ff,.45,pool);}
+{const p=[];for(let k=1;k<10;k++){const x=k*5*U;p.push(new THREE.Vector3(x,-.5,-PW/2),new THREE.Vector3(x,-.5,PW/2));} lines(p,0x2a7fb0,.35,pool);}
+// water ripples (animated rings)
+const wav=[];for(let i=0;i<8;i++){const r=add(new THREE.Mesh(new THREE.RingGeometry(.3,.33,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x7fdfff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false})),pool);
+  r.position.set(Math.random()*PL,-.01,(Math.random()-.5)*PW*.9);wav.push([r,Math.random()*3]);}
+// swimmer (lane 3)
+const LZ=-PW/2+2.5*PW/6;
+const sw=add(new THREE.Group(),pool); sw.position.z=LZ;
+const bod=holo(new THREE.CapsuleGeometry(.11,.55,4,10).rotateZ(Math.PI/2),GD,.12,.95,sw);
+holo(new THREE.SphereGeometry(.1,12,8),GD,.15,.95,sw).position.x=.42;
+const armA=add(new THREE.Group(),sw), armB=add(new THREE.Group(),sw); armA.position.set(.25,0,.12); armB.position.set(.25,0,-.12);
+holo(new THREE.CapsuleGeometry(.04,.42,4,6),GD,.1,.9,armA).position.y=.25; holo(new THREE.CapsuleGeometry(.04,.42,4,6),GD,.1,.9,armB).position.y=.25;
+const wake=[];for(let i=0;i<10;i++){const m=add(new THREE.Mesh(new THREE.RingGeometry(.1,.13,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd590,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false})),pool);wake.push(m);}
+// displacement arrow (start -> swimmer)
+const arr=add(new THREE.Group(),pool); arr.position.set(0,.35,LZ);
+const shaft=add(new THREE.Mesh(new THREE.BoxGeometry(1,.05,.05),new THREE.MeshBasicMaterial({color:0x8fe8ff,transparent:true,blending:THREE.AdditiveBlending})),arr);
+const head=add(new THREE.Mesh(new THREE.ConeGeometry(.13,.32,16).rotateZ(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x8fe8ff,transparent:true,blending:THREE.AdditiveBlending})),arr);
+// path trace (distance)
+const trN=400, trP=new Float32Array(trN*3), trG=new THREE.BufferGeometry(); trG.setAttribute('position',new THREE.BufferAttribute(trP,3));
+const trM=new THREE.LineBasicMaterial({color:0xffc870,transparent:true,opacity:.85,blending:THREE.AdditiveBlending}); add(new THREE.Line(trG,trM),pool);
+// start wall marker
+const startTag=holo(new THREE.PlaneGeometry(.08,PW).rotateX(-Math.PI/2),WH,.5,1,pool); startTag.position.set(0,.01,0);
+// labels
+const L=(h,cls)=>{const d=document.createElement('div');d.className='lab '+(cls||'');d.innerHTML=h;ui.appendChild(d);return d;};
+const l50=L('<div class="mid">50 M</div>'), lStart=L('<div class="small">START</div>');
+const lD=L('<div class="small">DISTANCE</div><div class="big">0 M</div>','gold'), lX=L('<div class="small">DISPLACEMENT</div><div class="big">0 M</div>'), lT=L('<div class="small">TIME</div><div class="big">0 S</div>');
+const lS=L('<div class="small">AVERAGE SPEED</div><div class="row"><span class="mid">100 M ÷ 25 S =</span><span class="big">4 M/S</span></div>','gold');
+const lV=L('<div class="small">AVERAGE VELOCITY</div><div class="row"><span class="mid">0 M ÷ 25 S =</span><span class="big">0</span></div>');
+const comp=new EffectComposer(R); comp.addPass(new RenderPass(scene,cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(W,H),.55,.45,.3)); comp.addPass(new OutputPass());
+const v3=new THREE.Vector3();
+function place(el,p,op=1){v3.copy(p).applyMatrix4(pool.matrixWorld).project(cam);el.style.left=((v3.x*.5+.5)*W)+'px';el.style.top=((-v3.y*.5+.5)*H)+'px';el.style.opacity=op;}
+function fixed(el,x,y,op=1,sc=1){el.style.left=x*W+'px';el.style.top=y*H+'px';el.style.opacity=op;el.style.transform=`translate(-50%,-50%) scale(${sc})`;}
+const smooth=u=>u*u*(3-2*u);
+window.render=t=>{
+  const a=eout(seg(t,0,1.0)); for(const[m,o] of mats)m.opacity=o*a;
+  cam.position.set(0,9.2-1.5*(1-a),15.5+3*(1-a)); cam.lookAt(0,-1.7,0); cam.updateMatrixWorld(); pool.updateMatrixWorld();
+  // swim: u 0..1 over [TS,TE]; out leg then back leg, each eased at the walls; clock = 25 u
+  const u=seg(t,TS,TE), leg=u<.5?smooth(u*2):smooth((u-.5)*2), x=(u<.5?leg:1-leg)*PL, dir=u<.5?1:-1;
+  const dist=u<.5?50*leg:50+50*leg, disp=x/U;
+  sw.position.x=x; sw.rotation.y=dir>0?0:Math.PI; const ph=t*7;
+  armA.rotation.z=ph; armB.rotation.z=ph+Math.PI; bod.rotation.x=.25*Math.sin(ph);
+  sw.visible=true;
+  wake.forEach((m,i)=>{const k=((t*3+i/10*3)%3)/3; m.position.set(x-dir*k*1.2,0,LZ); m.material.opacity=(u>0&&u<1)?a*.5*(1-k):0; m.scale.setScalar(1+3*k);});
+  wav.forEach(([r,o])=>{const k=((t+o)%3)/3; r.material.opacity=a*.18*(1-k); r.scale.setScalar(.4+1.1*k);});
+  // trace of the whole path (out leg slightly left of the lane, back leg slightly right)
+  let n=0; const steps=Math.floor(u*trN);
+  for(let i=0;i<trN;i++){const uu=Math.min(i,steps)/trN, lg=uu<.5?smooth(uu*2):smooth((uu-.5)*2), xx=(uu<.5?lg:1-lg)*PL;
+    trP[n++]=xx; trP[n++]=.02; trP[n++]=LZ+(uu<.5?.22:-.22);}
+  trG.attributes.position.needsUpdate=true; trM.opacity=u>0?a*.8:0;
+  // displacement arrow
+  const L0=Math.max(.001,x-.3); shaft.scale.x=L0; shaft.position.x=L0/2; head.position.x=L0+.05; arr.visible=x>.35;
+  const ze=seg(t,TZ,TZ+.4)*(1-seg(t,TZ+1.2,TZ+1.8));
+  // labels
+  place(l50,new THREE.Vector3(PL,.2,PW/2+.5),a*eout(seg(t,T50,T50+.6))); place(lStart,new THREE.Vector3(0,.2,PW/2+.5),a*.9);
+  lD.lastChild.textContent=Math.round(dist)+' M'; lX.lastChild.textContent=Math.round(disp)+' M'; lT.lastChild.textContent=Math.round(25*u)+' S';
+  const cA=a*eout(seg(t,TS-.6,TS)), shrink=seg(t,TSP-.6,TSP);
+  fixed(lD,.2,.1,cA*(1-.5*shrink)); fixed(lX,.5,.1,cA*(1-.5*shrink),1+.25*ze); fixed(lT,.8,.1,cA*(1-.5*shrink)*eout(seg(t,TT,TT+.4)),1+.15*Math.sin(Math.PI*seg(t,TT,TT+.5)));
+  lX.style.color=ze>0?'#ffffff':'';
+  fixed(lS,.5,.76,eout(seg(t,TSP,TSP+.6)),.9+.1*eout(seg(t,TSP,TSP+.6))); fixed(lV,.5,.89,eout(seg(t,TV,TV+.6)),.9+.1*eout(seg(t,TV,TV+.6)));
+  comp.render();
+};
+window.ready=false;
+Promise.all([document.fonts.load('40px Lemon'),document.fonts.load('40px LemonL'),document.fonts.load('40px LemonB')]).then(()=>{window.ready=true;});
+</script></body></html>
