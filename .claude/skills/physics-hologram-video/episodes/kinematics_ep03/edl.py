@@ -7,14 +7,14 @@ WO, GU, SE, SX, SM, KM, UB, TE = ('Wonder', 'Guess', 'See', 'See_Example', 'Say_
 # (clip, beat, [(in, out), ...]) - clip seconds
 PLAN = [
     (WO, 'wonder',  [(4.6, 34.05), (38.43, 57.25), (58.4, 64.2), (68.7, 76.3)]),   # 'chinna calculation' retake cut; 'pause + comment' best takes
-    (GU, 'guess',   [(5.1, 37.95)]),
+    (GU, 'guess',   [(5.1, 35.25), (36.5, 37.95)]),          # 'appo neenga wait pannunga' cut
     (SE, 'see',     [(6.4, 37.35)]),
     (SX, 'example', [(6.0, 8.9), (17.55, 65.0)]),             # false start 'oru paiyan...' cut
-    (SM, 'maths',   [(4.7, 81.6), (85.45, 90.85)]),           # first 'oru value...' take cut
-    (KM, 'units',   [(3.7, 74.6), (81.95, 87.0)]),
-    (UB, 'bolt',    [(4.7, 12.55), (15.3, 20.9), (22.39, 46.6)]),  # '37 point' + 'aana Usain Bolt' stammers cut
+    (SM, 'maths',   [(4.7, 24.2), (28.25, 81.6), (85.45, 90.85)]),  # repeated 'average velocity solluvom' cut           # first 'oru value...' take cut
+    (KM, 'units',   [(3.7, 40.85), (45.75, 72.75), (81.95, 87.0)]),  # repeated 'getting' + 'romba simple avlodhan' cut
+    (UB, 'bolt',    [(4.7, 12.55), (15.3, 19.45), (22.39, 47.4)]),  # gap before 'aana Usain Bolt' cut; 'think about it' tail kept  # '37 point' + 'aana Usain Bolt' stammers cut
     (TE, 'test',    [(3.7, 31.2), (35.2, 41.1), (45.4, 115.75)]),  # 'varin' restart + first 'fifty hour' take cut
-    (TE, 'ending',  [(116.15, 147.55)]),
+    (TE, 'ending',  [(116.15, 148.6)]),                     # full 'happy learning' + 1 s tail (cut before head turn)
 ]
 TIGHT = {}
 if __name__ == '__main__':

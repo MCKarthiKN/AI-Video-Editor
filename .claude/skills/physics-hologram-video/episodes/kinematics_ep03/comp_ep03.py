@@ -204,7 +204,7 @@ def ov_bolt(t, img, G, face, E, ct, L):
         if h > 0: lower_third(img, G, 'A HUMAN BEING', 'AT 45 KM/H · THINK ABOUT IT', AMBER, h, seg(t, E(41.56), E(41.95)))
         return
     floor_rings(G, face[0], 1035, t, .45); fireflies(G, t, .35)
-    c = env(t, E(4.84), E(21.0), .5, .5)
+    c = env(t, E(4.84), E(19.45), .5, .5)
     if c > 0:
         card(img, G, 1100, 260, 1800, 720, AMBER, c, seg(t, E(4.84), E(5.3)))
         T_(G, "BOLT'S AVERAGE", (RX, 315), 24, AMBER, 'Light', amp=c, track=.28)

@@ -20,7 +20,7 @@ SECTIONS = [  # (sources [(file, first_frame, n_frames or None)], (mix start fra
     ([(f'{O}/test.mp4', 0, None)], (a0('test'), nfr('test')), 'PART 6 · TEST IT', 'THERE AT 60, BACK AT 40', 'WHAT IS THE AVERAGE?'),
     ([(f'{O}/ending.mp4', 0, None)], (a0('ending'), nfr('ending')), 'PART 7 · WONDER AGAIN', 'WHAT HAPPENED AT 60 M?', 'NEXT · GRAPHS'),
 ]
-HOLD, EASE, STATIC, DISS, OUT_HOLD, OUT_FADE = 25, 12, 38, 13, 50, 25      # frames @25 fps
+HOLD, EASE, STATIC, DISS, OUT_HOLD, OUT_FADE = 25, 12, 38, 13, 50, 38      # frames @25 fps
 
 def frames(path, first=0, n=None):
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', path, '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'], stdout=subprocess.PIPE)
