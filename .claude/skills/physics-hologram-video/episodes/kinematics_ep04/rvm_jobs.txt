@@ -1,0 +1,7 @@
+Wonder 0 1417
+Guess 0 730
+See 0 1850
+see_2 0 1423
+Say_it_in_maths 0 3549
+Test 0 1826
+moving_towards_table 0 472
