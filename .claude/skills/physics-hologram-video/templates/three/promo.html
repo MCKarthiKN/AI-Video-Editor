@@ -1,0 +1,168 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lemon;src:url(fonts/LEMONMILK-Medium.otf)}
+@font-face{font-family:LemonL;src:url(fonts/LEMONMILK-Light.otf)}
+@font-face{font-family:LemonB;src:url(fonts/LEMONMILK-Bold.otf)}
+html,body{margin:0;background:#000;overflow:hidden}
+#ui{position:absolute;inset:0;pointer-events:none;color:#d9f6ff}
+.t{position:absolute;left:50%;white-space:nowrap;transform:translate(-50%,-50%);text-align:center;opacity:0}
+.cy{text-shadow:0 0 10px rgba(90,220,255,.9),0 0 34px rgba(60,180,255,.55)}
+.am{color:#ffd9a3;text-shadow:0 0 10px rgba(255,170,70,.9),0 0 34px rgba(255,140,40,.5)}
+.L{font-family:LemonL,Lemon}.M{font-family:Lemon}.B{font-family:LemonB,Lemon}
+</style>
+<script type="importmap">{"imports":{"three":"/npm/node_modules/three/build/three.module.js","three/addons/":"/npm/node_modules/three/examples/jsm/"}}</script>
+</head><body><div id="ui"></div>
+<script type="module">
+// Promo opening for the Kinematics series: chrome 3D countdown numeral -> particles -> chrome KINEMATICS title.
+// query: mode=open|end, n (days to go), w,h (viewport, default 1080x1920)
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {TTFLoader} from 'three/addons/loaders/TTFLoader.js';
+import {Font} from 'three/addons/loaders/FontLoader.js';
+import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
+import {MeshSurfaceSampler} from 'three/addons/math/MeshSurfaceSampler.js';
+const Q=new URLSearchParams(location.search), W=+(Q.get('w')||1080), H=+(Q.get('h')||1920), MODE=Q.get('mode')||'open', N=Q.get('n')||'5';
+document.body.style.width=W+'px'; document.body.style.height=H+'px';
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>cl((t-a)/(b-a)), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,
+      eout=x=>1-Math.pow(1-x,3), ein=x=>x*x*x, env=(t,a,b,fi=.3,fo=.3)=>eout(seg(t,a,a+fi))*(1-seg(t,b-fo,b));
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.setSize(W,H); R.setPixelRatio(1);
+R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.05; document.body.prepend(R.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x00030a); scene.fog=new THREE.FogExp2(0x00030a,.012);
+const pm=new THREE.PMREMGenerator(R);
+{const es=new THREE.Scene(); es.background=new THREE.Color(0x000000);   // dark studio with strip lights -> crisp chrome
+ const strip=(w,h,x,y,z,c,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m);};
+ es.add(new THREE.Mesh(new THREE.SphereGeometry(60,48,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+   vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'varying vec3 vP;void main(){float k=smoothstep(-.35,.95,vP.y);vec3 c=mix(vec3(.004,.012,.03),vec3(.42,.6,.78),k*k);c+=vec3(.25,.55,.9)*exp(-pow((vP.y+.05)/.05,2.))*.8;gl_FragColor=vec4(c,1.);}'})));
+ strip(30,.5,0,9,-4,0xffffff,9); strip(.35,18,-10,0,5,0xa8e4ff,7); strip(.3,18,10,1,3,0xffffff,6); strip(36,.3,0,-6,9,0x3fb0ff,6); strip(4,.18,6,6,10,0xffe2b8,8);
+ scene.environment=pm.fromScene(es,.02).texture;}
+const cam=new THREE.PerspectiveCamera(40,W/H,.1,400); scene.add(cam);
+const kl=new THREE.DirectionalLight(0xbfe8ff,1.1); kl.position.set(-6,8,10); scene.add(kl);
+const rl=new THREE.DirectionalLight(0x4fb8ff,1.2); rl.position.set(8,-2,-6); scene.add(rl);
+const CY=new THREE.Color(.35,.85,1), AMB=new THREE.Color(1,.62,.25);
+
+function dotTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const r=g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(200,240,255,.8)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
+function streakTex(){const c=document.createElement('canvas');c.width=1024;c.height=64;const g=c.getContext('2d');const im=g.createImageData(1024,64);
+  for(let y=0;y<64;y++)for(let x=0;x<1024;x++){const dx=(x-512)/512,dy=(y-32)/32;const v=Math.exp(-dy*dy*18)*(Math.exp(-dx*dx*2.2)*.8+Math.exp(-dx*dx*60)*.9)+Math.exp(-(dx*dx*40+dy*dy*6))*.8;
+    const i=(y*1024+x)*4;im.data[i]=Math.min(255,150*v+60*v*v);im.data[i+1]=Math.min(255,215*v+40*v*v);im.data[i+2]=Math.min(255,255*v);im.data[i+3]=Math.min(255,255*v);}
+  g.putImageData(im,0,0);return new THREE.CanvasTexture(c);}
+const DOT=dotTex();
+
+// chrome material with a moving light sweep (emissive band in world space)
+function chrome(){const U={uSweep:{value:-99},uGlow:{value:0}};
+  const m=new THREE.MeshPhysicalMaterial({color:0xeaf6ff,metalness:1,roughness:.13,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.25,transparent:true});
+  m.onBeforeCompile=sh=>{sh.uniforms.uSweep=U.uSweep;sh.uniforms.uGlow=U.uGlow;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform float uSweep;uniform float uGlow;')
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nfloat sd=(vWP.x*.55+vWP.y)-uSweep;totalEmissiveRadiance+=vec3(.75,.93,1.)*exp(-sd*sd*2.5)*uGlow;');};
+  m.U=U;return m;}
+function edges(geo,op){return new THREE.LineSegments(new THREE.EdgesGeometry(geo,28),new THREE.LineBasicMaterial({color:CY,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));}
+
+// hologram stage floor (same language as the show)
+const floor=new THREE.Group(); floor.position.y=-6.2; scene.add(floor);
+{const fm=new THREE.LineBasicMaterial({color:CY,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false});
+ for(const r of[3,5,7.5,10.5,14]){const p=[];for(let i=0;i<=128;i++){const a=i/128*Math.PI*2;p.push(new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r));}floor.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),fm));}
+ const p=[];for(let k=0;k<32;k++){const a=k/32*Math.PI*2;p.push(new THREE.Vector3(Math.cos(a)*2,0,Math.sin(a)*2),new THREE.Vector3(Math.cos(a)*14,0,Math.sin(a)*14));}
+ floor.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(p),fm));}
+// back glow
+const bg=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshBasicMaterial({map:DOT,color:new THREE.Color(.015,.06,.13),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+bg.position.z=-45; scene.add(bg);
+// dust
+const DN=1800, dpos=new Float32Array(DN*3), d0=[];
+for(let i=0;i<DN;i++){d0.push([(rnd()-.5)*40,(rnd()-.5)*60,-60+rnd()*80,rnd()*6.28,.2+rnd()*.6]);}
+const dgeo=new THREE.BufferGeometry(); dgeo.setAttribute('position',new THREE.BufferAttribute(dpos,3));
+const dust=new THREE.Points(dgeo,new THREE.PointsMaterial({map:DOT,size:.16,color:new THREE.Color(.55,.85,1),transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));
+scene.add(dust);
+// warp streaks
+const SN=420, spos=new Float32Array(SN*6), s0=[];
+for(let i=0;i<SN;i++){const a=rnd()*6.28,r=1.5+rnd()*13;s0.push([Math.cos(a)*r,Math.sin(a)*r*1.6,-120+rnd()*150]);}
+const sgeo=new THREE.BufferGeometry(); sgeo.setAttribute('position',new THREE.BufferAttribute(spos,3));
+const smat=new THREE.LineBasicMaterial({color:new THREE.Color(.5,.85,1),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+scene.add(new THREE.LineSegments(sgeo,smat));
+// anamorphic flare + core glint (camera space)
+const flare=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:streakTex(),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}));
+flare.position.z=-6; flare.renderOrder=9; cam.add(flare);
+const glint=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:DOT,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false}));
+glint.position.z=-6; glint.renderOrder=10; cam.add(glint);
+
+const comp=new EffectComposer(R); comp.addPass(new RenderPass(scene,cam));
+const bloom=new UnrealBloomPass(new THREE.Vector2(W,H),.85,.5,.86); comp.addPass(bloom); comp.addPass(new OutputPass());
+
+// html text
+const ui=document.getElementById('ui');
+function T(txt,cls,size,y,sp){const d=document.createElement('div');d.className='t '+cls;d.textContent=txt;d.style.fontSize=size+'px';d.style.top=y+'%';d.dataset.sp=sp;d.style.letterSpacing=sp+'em';ui.appendChild(d);return d;}
+const one=N==='1';
+const tDays=T(one?'DAY TO GO':'DAYS TO GO','M cy',46,72,.35), tNew=T('A NEW PHYSICS SERIES','L cy',34,38.6,.42),
+      tDate=T('JAN 1 · 2027','B am',72,58.5,.16), tIn=T(one?'TOMORROW':'IN '+N+' DAYS','M cy',40,66,.3),
+      tEp=T('IN TANGLISH · WITH HOLOGRAMS','L cy',28,79,.3);
+function show(el,a,sp0){el.style.opacity=a;const sp=+el.dataset.sp;el.style.letterSpacing=(sp+(sp0||0)*(1-a))+'em';}
+
+let num,title,numE,titleE,pts,A=[],B=[],O=[],Dl=[],PN=5200;
+const ppos=new Float32Array(PN*3), pgeo=new THREE.BufferGeometry(); pgeo.setAttribute('position',new THREE.BufferAttribute(ppos,3));
+const pmat=new THREE.PointsMaterial({map:DOT,size:.11,color:new THREE.Color(.75,.95,1),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+pts=new THREE.Points(pgeo,pmat); scene.add(pts);
+const visW=(z)=>2*z*Math.tan(THREE.MathUtils.degToRad(20))*W/H;
+
+window.ready=false;
+new TTFLoader().load('fonts/LEMONMILK-Bold.otf',json=>{
+  const font=new Font(json);
+  const g1=new TextGeometry(N,{font,size:4.3,depth:1.3,curveSegments:10,bevelEnabled:true,bevelThickness:.22,bevelSize:.1,bevelSegments:5}); g1.center();
+  const g2=new TextGeometry('KINEMATICS',{font,size:1,depth:.42,curveSegments:8,bevelEnabled:true,bevelThickness:.07,bevelSize:.035,bevelSegments:3}); g2.center();
+  g2.computeBoundingBox(); const tw=g2.boundingBox.max.x-g2.boundingBox.min.x, ts=.78*visW(16)/tw; g2.scale(ts,ts,ts);
+  num=new THREE.Mesh(g1,chrome()); title=new THREE.Mesh(g2,chrome()); scene.add(num,title);
+  numE=edges(g1,.55); num.add(numE); titleE=edges(g2,.5); title.add(titleE);
+  const s1=new MeshSurfaceSampler(num).build(), s2=new MeshSurfaceSampler(title).build(), v=new THREE.Vector3();
+  for(let i=0;i<PN;i++){s1.sample(v);A.push(v.clone());s2.sample(v);B.push(v.clone());
+    const a=rnd()*6.28,b=Math.acos(2*rnd()-1);O.push(new THREE.Vector3(Math.sin(b)*Math.cos(a),Math.sin(b)*Math.sin(a),Math.cos(b)).multiplyScalar(1.5+rnd()*3.5));Dl.push(rnd()*.35);}
+  Promise.all([document.fonts.load('40px Lemon'),document.fonts.load('40px LemonL'),document.fonts.load('40px LemonB')]).then(()=>{window.ready=true;});
+});
+
+const va=new THREE.Vector3(), vb=new THREE.Vector3();
+window.render=t=>{
+  const open=MODE==='open';
+  // camera: fly-in then slow push
+  const cz=open?(40-24*eout(seg(t,.3,2.1))-2*seg(t,2.1,5.5)):15.2-.6*seg(t,0,4);
+  cam.position.set(open?.6*(1-eout(seg(t,.3,2.6))):0,open?.5*(1-eout(seg(t,.3,2.6))):0,cz); cam.lookAt(0,open?.1:0,0);
+  floor.rotation.y=t*.06;
+  // dust drifts toward camera a little
+  for(let i=0;i<DN;i++){const d=d0[i];dpos[i*3]=d[0]+Math.sin(t*.4+d[3])*.4;dpos[i*3+1]=d[1]+Math.cos(t*.3+d[3])*.4+t*.15*d[4];dpos[i*3+2]=d[2]+t*.8;}
+  dgeo.attributes.position.needsUpdate=true;
+  // warp streaks during the fly-in
+  const wA=open?env(t,.35,2.2,.15,.9):0, sh=open?95*eout(seg(t,.3,2.2)):0, L=open?14*(1-seg(t,.4,2.1))+.4:0;
+  for(let i=0;i<SN;i++){const s=s0[i],z=s[2]+sh;spos.set([s[0],s[1],z,s[0],s[1],z-L],i*6);}
+  sgeo.attributes.position.needsUpdate=true; smat.opacity=wA*.75;
+  // flare: flash at the start and when the title forms
+  const f1=open?Math.exp(-Math.pow((t-.42)/.13,2)):0, f2=open?Math.exp(-Math.pow((t-4.25)/.16,2)):Math.exp(-Math.pow((t-.25)/.18,2))*.7;
+  const fl=Math.max(f1,f2*.55); flare.material.opacity=fl; flare.scale.set(3+12*(open?eout(seg(t,.3,.7)):1),.3+.25*fl,1);
+  glint.material.opacity=open?Math.max(eout(seg(t,0,.38))*(1-seg(t,.45,.7)),f2*.6):f2*.6; glint.scale.setScalar(.25+1.6*Math.max(f1,f2));
+  if(!num) return comp.render();
+  // numeral
+  const nIn=open?eout(seg(t,.45,2.2)):0, nOut=open?seg(t,3.35,3.55):1;
+  num.position.set(0,.55,-46+46*nIn); num.rotation.set(.35*(1-nIn),1.7*(1-nIn)+.14-.26*seg(t,2.2,3.4),0);
+  num.material.opacity=open?(1-nOut)*cl(nIn*3):0; numE.material.opacity=.55*num.material.opacity; num.visible=num.material.opacity>.003;
+  num.material.U.uSweep.value=-7+15*seg(t,1.7,2.7); num.material.U.uGlow.value=1.3*env(t,1.7,2.7,.2,.2);
+  show(tDays,open?env(t,2.05,3.4,.45,.25):0,.5);
+  // particles: numeral surface -> burst -> title surface
+  num.updateMatrixWorld(); title.position.set(0,.55,0); title.rotation.set(0,0,0); title.updateMatrixWorld();
+  const pA=open?env(t,3.35,4.75,.12,.45):0;
+  pmat.opacity=pA; pts.visible=pA>.003;
+  if(pts.visible){const nm=new THREE.Matrix4().compose(new THREE.Vector3(0,.55,0),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,.14-.26,0)),new THREE.Vector3(1,1,1));
+    for(let i=0;i<PN;i++){const u=seg(t,3.4+Dl[i],3.4+Dl[i]+.85),e=eio(u);va.copy(A[i]).applyMatrix4(nm);vb.copy(B[i]).applyMatrix4(title.matrixWorld);
+      va.lerp(vb,e).addScaledVector(O[i],Math.sin(Math.PI*e)*(1-.3*e));ppos.set([va.x,va.y,va.z],i*3);}
+    pgeo.attributes.position.needsUpdate=true;}
+  // title
+  const tA=open?seg(t,4.1,4.55):eout(seg(t,0,.6));
+  title.material.opacity=tA; titleE.material.opacity=.5*tA; title.visible=tA>.003;
+  title.scale.setScalar(open?1+.04*(1-eout(seg(t,4.1,5.2))):1);
+  title.material.U.uSweep.value=open?-6+12*seg(t,4.4,5.4):-6+12*((t*.35)%1.4); title.material.U.uGlow.value=open?1.8*env(t,4.4,5.4,.2,.3):1.4;
+  show(tNew,open?env(t,4.6,99,.5):eout(seg(t,.3,.9)),.4); show(tDate,open?env(t,4.75,99,.5):eout(seg(t,.5,1.1)),.4);
+  show(tIn,open?0:eout(seg(t,.8,1.4)),.4); show(tEp,open?0:eout(seg(t,1.1,1.7)),.4);
+  comp.render();
+};
+</script></body></html>

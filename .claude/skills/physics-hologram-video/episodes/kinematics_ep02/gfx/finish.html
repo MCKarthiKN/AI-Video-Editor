@@ -1,0 +1,108 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lemon;src:url(fonts/LEMONMILK-Medium.otf)}
+@font-face{font-family:LemonL;src:url(fonts/LEMONMILK-Light.otf)}
+@font-face{font-family:LemonB;src:url(fonts/LEMONMILK-Bold.otf)}
+html,body{margin:0;background:#000;overflow:hidden}
+#ui{position:absolute;inset:0;pointer-events:none;font-family:Lemon,sans-serif;color:#bff4ff}
+.lab{position:absolute;white-space:nowrap;text-shadow:0 0 8px rgba(90,220,255,.9),0 0 26px rgba(60,180,255,.5);letter-spacing:.12em;transform:translate(-50%,-50%);text-align:center}
+.amb{color:#ffd39a;text-shadow:0 0 8px rgba(255,170,70,.9),0 0 26px rgba(255,140,40,.5)}
+.small{font-family:LemonL,Lemon;font-size:22px;letter-spacing:.2em;opacity:.9}
+.big{font-family:LemonB,Lemon;font-size:62px;letter-spacing:.06em}
+.dig{font-family:LemonB,Lemon;font-size:54px;letter-spacing:.08em}
+</style>
+<script type="importmap">{"imports":{"three":"/npm/node_modules/three/build/three.module.js","three/addons/":"/npm/node_modules/three/examples/jsm/"}}</script>
+</head><body><div id="ui"></div>
+<script type="module">
+// Ending: hologram stopwatch (ticks, then freezes) and a sprinter crossing a finish line; "HOW FAST?"
+// query: ts (stopwatch in), tf (stopwatch freeze), tr (runner starts), tx (crosses the line), w,h (viewport)
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+const Q=new URLSearchParams(location.search), W=+(Q.get('w')||760), H=+(Q.get('h')||1000);
+const TS=+(Q.get('ts')||.3), TF=+(Q.get('tf')||5), TR=+(Q.get('tr')||6), TX=+(Q.get('tx')||9), TH=+(Q.get('th')||TX+.2);
+document.body.style.width=W+'px'; document.body.style.height=H+'px';
+const ui=document.getElementById('ui');
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.setSize(W,H); R.setPixelRatio(1);
+R.toneMapping=THREE.ACESFilmicToneMapping; document.body.prepend(R.domElement);
+const scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x000814,.02);
+const cam=new THREE.PerspectiveCamera(32,W/H,.1,300);
+const CY=new THREE.Color(.35,.85,1), AM=new THREE.Color(1,.62,.25), WH=new THREE.Color(.85,.95,1);
+const add=(o,p=scene)=>(p.add(o),o);
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>cl((t-a)/(b-a)), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eout=x=>1-Math.pow(1-x,3);
+const groups={sw:[],run:[]};
+function holo(geo,col=CY,face=.05,edge=.9,parent=scene,thr=20,tag='sw'){
+  const g=new THREE.Group();
+  const mf=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:face,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const me=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:edge,blending:THREE.AdditiveBlending});
+  g.add(new THREE.Mesh(geo,mf)); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,thr),me));
+  groups[tag].push([mf,face],[me,edge]); parent.add(g); return g;}
+const setA=(tag,a)=>{for(const[m,o] of groups[tag])m.opacity=o*a;};
+// ---- stopwatch (upper half)
+const sw=add(new THREE.Group()); sw.position.set(0,2.55,0); sw.scale.setScalar(.82);
+holo(new THREE.TorusGeometry(2.2,.16,12,96),CY,.12,.9,sw,20);
+holo(new THREE.CylinderGeometry(2.1,2.1,.25,96,1,true).rotateX(Math.PI/2),CY,.03,.5,sw,20);
+holo(new THREE.CylinderGeometry(.22,.22,.5,16),CY,.1,.9,sw).position.y=2.62;
+holo(new THREE.BoxGeometry(.7,.28,.3),CY,.1,.9,sw).position.y=2.98;
+{const b=holo(new THREE.BoxGeometry(.32,.22,.26),CY,.1,.9,sw); b.position.set(1.62,1.62,0); b.rotation.z=-Math.PI/4;}
+{const pts=[];for(let i=0;i<60;i++){const a=i/60*Math.PI*2,r0=i%5?1.86:1.66,r1=1.98;pts.push(new THREE.Vector3(Math.sin(a)*r0,Math.cos(a)*r0,.05),new THREE.Vector3(Math.sin(a)*r1,Math.cos(a)*r1,.05));}
+ const m=new THREE.LineBasicMaterial({color:0x8fe8ff,transparent:true,blending:THREE.AdditiveBlending}); groups.sw.push([m,.9]); sw.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),m));}
+const hand=add(new THREE.Group(),sw);
+add(new THREE.Mesh(new THREE.BoxGeometry(.06,1.75,.04),new THREE.MeshBasicMaterial({color:0xffc070})),hand).position.y=.72;
+add(new THREE.Mesh(new THREE.CircleGeometry(.12,24),new THREE.MeshBasicMaterial({color:0xffd9a0})),sw).position.z=.08;
+const ripple=add(new THREE.Mesh(new THREE.RingGeometry(2.3,2.42,96),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false})),sw);
+// ---- track + finish line (lower half, in perspective)
+const trk=add(new THREE.Group()); trk.position.set(0,-2.9,0); trk.rotation.x=.5;
+{const pts=[];for(const z of[-1.8,-.6,.6,1.8])pts.push(new THREE.Vector3(-7,0,z),new THREE.Vector3(7,0,z));
+ const m=new THREE.LineBasicMaterial({color:0x58d8ff,transparent:true,blending:THREE.AdditiveBlending}); groups.run.push([m,.6]); trk.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),m));}
+const FX=1.6;
+holo(new THREE.PlaneGeometry(.1,3.6).rotateX(-Math.PI/2),WH,.25,.8,trk,20,'run').position.set(FX,.01,0);
+for(const z of[-1.9,1.9]){const p=holo(new THREE.CylinderGeometry(.03,.03,1.6,8),WH,.08,.6,trk,20,'run'); p.position.set(FX,.8,z);}
+const tapeL=holo(new THREE.BoxGeometry(.03,.03,1.9),AM,.8,1,trk,20,'run'), tapeR=holo(new THREE.BoxGeometry(.03,.03,1.9),AM,.8,1,trk,20,'run');
+// sprinter rig
+function limb(len,r,parent){const g=new THREE.Group();parent.add(g);const m=holo(new THREE.CapsuleGeometry(r,len,4,8),WH,.05,.75,g,20,'run');m.position.y=-len/2;return g;}
+const sp=add(new THREE.Group(),trk); sp.scale.setScalar(1.25); const body=add(new THREE.Group(),sp);
+holo(new THREE.SphereGeometry(.13,14,10),WH,.06,.85,body,20,'run').position.y=1.66;
+holo(new THREE.CapsuleGeometry(.15,.5,4,10),WH,.05,.75,body,20,'run').position.y=1.2;
+const hipL=limb(.4,.07,body), hipR=limb(.4,.07,body); hipL.position.set(0,.92,.1); hipR.position.set(0,.92,-.1);
+const knL=limb(.42,.06,hipL), knR=limb(.42,.06,hipR); knL.position.y=-.46; knR.position.y=-.46;
+const shL=limb(.28,.05,body), shR=limb(.28,.05,body); shL.position.set(0,1.45,.2); shR.position.set(0,1.45,-.2);
+const elL=limb(.27,.045,shL), elR=limb(.27,.045,shR); elL.position.y=-.33; elR.position.y=-.33;
+const streaks=[];for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,.035),new THREE.MeshBasicMaterial({color:0x9fefff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));sp.add(m);m.position.set(-1.2-i*.25,.5+i*.17,0);streaks.push(m);}
+// labels
+const L=(h,cls)=>{const d=document.createElement('div');d.className='lab '+(cls||'');d.innerHTML=h;ui.appendChild(d);return d;};
+const lDig=L('<div class="dig">00:00</div>'), lQ=L('<div class="small">ONE MINUTE? ONE HOUR?</div>','amb'), lHow=L('<div class="big">HOW FAST?</div>','amb');
+const comp=new EffectComposer(R); comp.addPass(new RenderPass(scene,cam));
+comp.addPass(new UnrealBloomPass(new THREE.Vector2(W,H),.55,.45,.3)); comp.addPass(new OutputPass());
+const v3=new THREE.Vector3();
+function place(el,p,op=1){v3.copy(p).project(cam);el.style.left=((v3.x*.5+.5)*W)+'px';el.style.top=((-v3.y*.5+.5)*H)+'px';el.style.opacity=op;}
+window.render=t=>{
+  cam.position.set(0,.3,19.5); cam.lookAt(0,.3,0); cam.updateMatrixWorld();
+  const aS=eout(seg(t,TS,TS+1.0)); setA('sw',aS); sw.scale.setScalar(.82*(.8+.2*aS)); sw.rotation.y=.35*(1-aS)+.08*Math.sin(t*.6);
+  const tt=Math.min(t,TF)-TS, run=Math.max(0,tt);
+  hand.rotation.z=-(run*1.3)*Math.PI*2/12*3;       // sweeping second hand (fast "time passing")
+  const sec=run*7.3; const mm=Math.floor(sec/60), ss=Math.floor(sec%60), cs=Math.floor((sec*100)%100);
+  lDig.firstChild.textContent=`${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+  const fz=seg(t,TF,TF+.5); ripple.material.opacity=(1-fz)*(fz>0?1:0)*.55; ripple.scale.setScalar(1+.6*fz);
+  place(lDig,new THREE.Vector3(0,2.55-1.05,.2),aS); place(lQ,new THREE.Vector3(0,.15,0),aS*eout(seg(t,TS+1.2,TS+2))*(1-seg(t,TR-.4,TR)));
+  // runner
+  const aR=eout(seg(t,TR-.4,TR+.3)); setA('run',aR);
+  const u=seg(t,TR,TX+1.0), x=-5.2+(FX+3.2+5.2)*u;
+  sp.position.set(x,0,0); sp.visible=aR>0;
+  const ph=t*13, a=.85;
+  hipL.rotation.z=a*Math.sin(ph); hipR.rotation.z=-a*Math.sin(ph);
+  knL.rotation.z=-1.1*Math.max(0,Math.sin(ph+1.3)); knR.rotation.z=-1.1*Math.max(0,Math.sin(ph+1.3+Math.PI));
+  shL.rotation.z=-a*1.1*Math.sin(ph); shR.rotation.z=a*1.1*Math.sin(ph); elL.rotation.z=1.3; elR.rotation.z=1.3;
+  body.rotation.z=-.28; body.position.y=.06*Math.abs(Math.sin(ph));
+  streaks.forEach((m,i)=>{m.material.opacity=aR*.5*(1-i/8); m.scale.x=1.2+.4*Math.sin(t*7+i);});
+  // tape: breaks when the runner reaches the line
+  const br=seg(x,FX-.3,FX+1.6);
+  tapeL.position.set(FX+.1*br,1.1-.5*br,-.95-.5*br); tapeL.rotation.y=-1.1*br; tapeR.position.set(FX+.1*br,1.1-.5*br,.95+.5*br); tapeR.rotation.y=1.1*br;
+  place(lHow,new THREE.Vector3(0,-4.75,0),eout(seg(t,TH,TH+.7))); lHow.style.transform=`translate(-50%,-50%) scale(${1+.25*(1-eout(seg(t,TH,TH+.5)))})`;
+  comp.render();
+};
+window.ready=false;
+Promise.all([document.fonts.load('40px Lemon'),document.fonts.load('40px LemonL'),document.fonts.load('40px LemonB')]).then(()=>{window.ready=true;});
+</script></body></html>
